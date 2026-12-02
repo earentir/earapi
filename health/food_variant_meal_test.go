@@ -27,7 +27,7 @@ func TestScaleItemUsesPickedCutPrepNotDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	it := MealItem{Name: "chicken ribs — With skin · cooked", FoodID: f.ID, Grams: 100, Cut: "with_skin", Prep: "cooked"}
+	it := MealItem{Name: "chicken ribs - With skin - cooked", FoodID: f.ID, Grams: 100, Cut: "with_skin", Prep: "cooked"}
 	if err := st.ScaleItemFromFood(&it); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestScaleItemKeepsAliasPlusVariantSuffix(t *testing.T) {
 	if _, err := st.AddFoodAlias(f.ID, "chicken breast"); err != nil {
 		t.Fatal(err)
 	}
-	it := MealItem{Name: "chicken breast — With skin · cooked", FoodID: f.ID, Grams: 200, Cut: "with_skin", Prep: "cooked"}
+	it := MealItem{Name: "chicken breast - With skin - cooked", FoodID: f.ID, Grams: 200, Cut: "with_skin", Prep: "cooked"}
 	if err := st.ScaleItemFromFood(&it); err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +76,15 @@ func TestScaleItemKeepsAliasPlusVariantSuffix(t *testing.T) {
 	}
 	if it.Kcal < 393 || it.Kcal > 395 {
 		t.Fatalf("kcal %v want ~394 (197*200/100)", it.Kcal)
+	}
+}
+
+func TestMealLineBaseNameStripsAsciiAndLegacyVariantSuffix(t *testing.T) {
+	if got := mealLineBaseName("chicken breast - With skin - cooked"); got != "chicken breast" {
+		t.Fatalf("ascii %q", got)
+	}
+	if got := mealLineBaseName("chicken breast — With skin · cooked"); got != "chicken breast" {
+		t.Fatalf("legacy %q", got)
 	}
 }
 

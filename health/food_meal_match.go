@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// Variant display suffix from the meal picker, e.g. " — With skin · cooked".
-var mealLineVariantSuffixRe = regexp.MustCompile(`(?i)\s*[—–-]\s*(skinless|with skin)\s*[·•.,]\s*(raw|cooked)\s*$`)
+// Variant display suffix from the meal picker, e.g. " - With skin - cooked"
+// (also accepts older em dash / middot spellings already saved on lines).
+var mealLineVariantSuffixRe = regexp.MustCompile(`(?i)\s*[—–-]\s*(skinless|with skin)\s*[·•.,-]\s*(raw|cooked)\s*$`)
 
 func mealLineBaseName(name string) string {
 	name = strings.TrimSpace(name)
