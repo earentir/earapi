@@ -4,6 +4,8 @@ export function emptyItem() {
     grams: "",
     count: "",
     food_id: "",
+    cut: "",
+    prep: "",
     stock_lot_id: "",
     parts: [],
     kcal_per_100g: "",

@@ -43,7 +43,7 @@ import {
 import {
   foodByAlias, foodMatchCandidates,
   mealLineFoodSuggestions, foodPickCandidates, cleanFoodDisplayName,
-  catalogMatchesMealLine, foodMatchQuery,
+  queryMatchesTypeaheadName,
 } from "./fuzzy.js";
 import { matchStockLotByName } from "./stock-match.js";
 import {
@@ -443,13 +443,21 @@ function mealItemsLookLikeBlob(items) {
   return name.includes(" + ") || name.includes("→") || name.length > 72;
 }
 
-function mealLineMatchesFood(it, food) {
+function mealLineBaseName(name) {
+  return String(name ?? "").trim().replace(/\s*[—–-]\s*(skinless|with skin)\s*[·•.,]\s*(raw|cooked)\s*$/i, "").trim();
+}
+
+function mealLineKeepsFood(it, food) {
   if (!food || !(it?.name || "").trim()) return false;
-  const name = (it.name || "").trim();
-  const byAlias = foodByAlias(state.foodAliases, state.foods, name);
-  if (byAlias && byAlias.id === food.id) return true;
-  if (catalogMatchesMealLine(food.name, name)) return true;
-  return cleanFoodDisplayName(food.name).toLowerCase() === name.toLowerCase();
+  const base = mealLineBaseName(it.name).toLowerCase();
+  if (!base) return false;
+  if (base === cleanFoodDisplayName(food.name).toLowerCase()) return true;
+  return (state.foodAliases || []).some((a) => a.food_id === food.id
+    && String(a.alias ?? "").trim().toLowerCase() === base);
+}
+
+function mealLineMatchesFood(it, food) {
+  return mealLineKeepsFood(it, food);
 }
 
 function foodForItem(it) {
@@ -505,10 +513,12 @@ function linkDraftItemFood(it) {
   }
   if (it.food_id) {
     const cur = state.foods.find((f) => f.id === it.food_id);
-    if (cur && mealLineMatchesFood(it, cur)) return;
+    if (cur && mealLineKeepsFood(it, cur)) return;
     it.food_id = "";
+    it.cut = "";
+    it.prep = "";
   }
-  const aliasFood = foodByAlias(state.foodAliases, state.foods, name);
+  const aliasFood = foodByAlias(state.foodAliases, state.foods, mealLineBaseName(name));
   if (aliasFood) {
     it.food_id = aliasFood.id;
     return;
@@ -575,7 +585,7 @@ function foodPickList(slot, i, partIdx, it, options) {
     return `<div class="text-sm text-base-content/60 p-2" data-food-pick-list role="status">No catalog matches. Add the food under Foods, or set per 100 g in the kcal / Na columns.</div>`;
   }
   return `<ul class="${MEAL_SUGGEST_LIST}" data-food-pick-list role="listbox">${opts.flatMap(({ f, label }) => {
-    const rows = foodVariantPickChoices(f);
+    const rows = foodVariantPickChoices(f, label);
     if (rows.length <= 1 && !rows[0]?.value) {
       return [`<li><button type="button" class="${SUGGEST_BTN}" data-resolve-food="${esc(f.id)}:${esc(slot)}:${i}${partIdx == null ? "" : `:${partIdx}`}" title="Save alias for this line name">
         ${esc(label)} <span class="text-base-content/60">${esc(rows[0]?.hint || foodCatalogPickHint(f) || "—")}</span>
@@ -880,10 +890,8 @@ function suggestList(slot, i, partIdx, q, { isSetHeader = false } = {}) {
     ).join("")}</ul>`;
   }
   const stockHits = mealStockLotSuggestions(query, 6);
-  const qNorm = foodMatchQuery(query);
   const foodHits = mealLineFoodSuggestions(state.foods, state.foodAliases, query, 10)
-    .filter((row) => catalogMatchesMealLine(row.f.name, query)
-      || cleanFoodDisplayName(row.label).toLowerCase() === qNorm);
+    .filter((row) => queryMatchesTypeaheadName(row.label, query));
   if (!stockHits.length && !foodHits.length) return "";
   const partAttr = partIdx == null ? "" : ` data-part="${partIdx}"`;
   const stockRows = stockHits.map(({ lot, hint }) =>
@@ -1998,14 +2006,15 @@ function applyCatalogFoodToMealItem(target, food, labelName, { cut, prep } = {})
   if (!target || !food) return;
   target.name = (labelName || "").trim() || food.name;
   target.food_id = food.id;
+  target.cut = cut || "";
+  target.prep = prep || "";
   target.stock_lot_id = "";
   target.kcal_per_100g = "";
   target.sodium_mg_per_100g = "";
-  const block = foodVariantNutritionBlock(food, cut, prep);
-  if (block?.kcal_per_100g != null) target.kcal_per_100g = String(block.kcal_per_100g);
-  if (block?.sodium_mg_per_100g != null) target.sodium_mg_per_100g = String(block.sodium_mg_per_100g);
-  const g = catalogFoodPackGrams(food);
-  if (g != null) target.grams = String(g);
+  if (!numOrUndef(target.grams) && foodFormKindFromFood(food) === "packed") {
+    const g = catalogFoodPackGrams(food);
+    if (g != null) target.grams = String(g);
+  }
 }
 
 function foodPickButtonHtml({ foodId, pickLabel, variant, label, hint, slot, idx, partAttr = "" }) {
@@ -2016,11 +2025,11 @@ function foodPickButtonHtml({ foodId, pickLabel, variant, label, hint, slot, idx
 }
 
 function expandFoodPickButtons(f, pickLabel, slot, idx, partAttr = "") {
-  const choices = foodVariantPickChoices(f);
-  const baseLabel = pickLabel || cleanFoodDisplayName(f.name);
+  const baseLabel = (pickLabel || "").trim() || cleanFoodDisplayName(f.name);
+  const choices = foodVariantPickChoices(f, baseLabel);
   return choices.map((ch) => foodPickButtonHtml({
     foodId: f.id,
-    pickLabel: baseLabel,
+    pickLabel: ch.label,
     variant: ch.value,
     label: ch.label,
     hint: ch.hint,
@@ -2236,8 +2245,8 @@ function foodVariantNutritionBlock(f, cut, prep) {
   return null;
 }
 
-function foodVariantPickChoices(f) {
-  const baseName = cleanFoodDisplayName(f?.name || "");
+function foodVariantPickChoices(f, displayName) {
+  const baseName = cleanFoodDisplayName(displayName || f?.name || "");
   if (!foodHasVariantProfiles(f)) {
     return [{ value: "", label: baseName, hint: foodCatalogPickHint(f) }];
   }
@@ -3581,6 +3590,10 @@ function serializeItem(it, { inSet = false } = {}) {
   const gExplicit = numOrUndef(it.grams);
   row.grams = gExplicit != null && gExplicit > 0 ? gExplicit : 0;
   if (linkedFood) row.food_id = linkedFood;
+  const cut = (it.cut || "").trim();
+  const prep = (it.prep || "").trim();
+  if (cut) row.cut = cut;
+  if (prep) row.prep = prep;
   const lot = stockLotForItem(it);
   const editingId = state.stockForm?.id;
   if (lot?.id && lot.id !== editingId) row.stock_lot_id = lot.id;
@@ -3588,10 +3601,12 @@ function serializeItem(it, { inSet = false } = {}) {
   if (row.stock_lot_id) {
     delete row.parts;
   }
-  const k = numOrUndef(it.kcal_per_100g);
-  const n = numOrUndef(it.sodium_mg_per_100g);
-  if (k != null) row.kcal_per_100g = k;
-  if (n != null) row.sodium_mg_per_100g = n;
+  if (!linkedFood && !row.stock_lot_id) {
+    const k = numOrUndef(it.kcal_per_100g);
+    const n = numOrUndef(it.sodium_mg_per_100g);
+    if (k != null) row.kcal_per_100g = k;
+    if (n != null) row.sodium_mg_per_100g = n;
+  }
   if (it.note) row.note = it.note;
   if (parts.length) row.parts = parts;
   return row;

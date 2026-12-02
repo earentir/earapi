@@ -83,6 +83,26 @@ function tokensEqualForFood(a, b) {
   return foldFoodToken(a) === foldFoodToken(b);
 }
 
+/** Typeahead: finished words must match name tokens; the last word is a prefix (breast ← brea). */
+export function queryMatchesTypeaheadName(name, query) {
+  const raw = String(query ?? "").trim().toLowerCase();
+  if (!raw) return false;
+  const nameTok = tokens(cleanFoodDisplayName(name));
+  if (!nameTok.length) return false;
+  const parts = raw.replace(/-/g, " ").split(/\s+/).filter(Boolean);
+  const trailingSpace = /\s$/.test(String(query ?? ""));
+  const complete = trailingSpace ? parts : parts.slice(0, -1);
+  const partial = trailingSpace ? "" : (parts[parts.length - 1] || "");
+  const completeNouns = complete.filter((t) => !foodPrepStopwords.has(t) && !/^\d/.test(t));
+  for (const t of completeNouns) {
+    if (!nameTok.some((n) => tokensEqualForFood(n, t))) return false;
+  }
+  if (partial && !foodPrepStopwords.has(partial) && !/^\d/.test(partial)) {
+    if (!nameTok.some((n) => n.startsWith(partial) || tokensEqualForFood(n, partial))) return false;
+  }
+  return completeNouns.length > 0 || !!(partial && !foodPrepStopwords.has(partial));
+}
+
 function levenshtein(a, b) {
   if (!a.length) return b.length;
   if (!b.length) return a.length;
@@ -212,25 +232,14 @@ export function bestFoodByAlias(aliases, foods, mealLine) {
 export function aliasFoodSuggestions(aliases, foods, itemName, limit = 8) {
   const q = String(itemName ?? "").trim();
   if (!q || !aliases?.length || !foods?.length) return [];
-  const parts = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const partial = /\s$/.test(q) ? "" : parts[parts.length - 1] || "";
   const scored = [];
   for (const row of aliases) {
     const alias = cleanFoodDisplayName(row.alias);
     if (!alias) continue;
-    const low = alias.toLowerCase();
-    if (partial) {
-      const wordHit = tokens(low).some((w) => w.startsWith(partial));
-      if (!low.includes(partial) && !wordHit) continue;
-    }
+    if (!queryMatchesTypeaheadName(alias, itemName)) continue;
     const sc = scoreFoodName(alias, foodMatchQuery(itemName));
-    if (partial && sc < 30 && !low.includes(partial)) continue;
-    const qt = matchQueryTokens(foodMatchQuery(itemName));
-    if (qt.length > 1 && !qt.every((t) => tokenInFoodName(t, low))) continue;
     const f = foods.find((x) => x.id === row.food_id);
     if (!f) continue;
-    const exactAlias = low === foodMatchQuery(itemName);
-    if (!exactAlias && !catalogMatchesMealLine(f.name, itemName)) continue;
     scored.push({ f, alias, sc });
   }
   scored.sort((a, b) => b.sc - a.sc || a.alias.localeCompare(b.alias));
@@ -249,17 +258,9 @@ export function aliasFoodSuggestions(aliases, foods, itemName, limit = 8) {
 export function typeaheadFoodSuggestions(foods, itemName, limit = 8) {
   const raw = String(itemName ?? "").trim().toLowerCase();
   if (!raw || !foods?.length) return [];
-  const pool = filterFoodsForMealLine(foods, itemName);
-  const parts = raw.split(/\s+/).filter(Boolean);
-  const partial = /\s$/.test(String(itemName ?? "")) ? "" : parts[parts.length - 1];
-
   const ranked = [];
-  for (const f of pool) {
-    const full = cleanFoodDisplayName(f.name).toLowerCase();
-    if (partial) {
-      const wordHit = tokens(full).some((w) => w.startsWith(partial));
-      if (!full.includes(partial) && !wordHit) continue;
-    }
+  for (const f of foods) {
+    if (!queryMatchesTypeaheadName(f.name, itemName)) continue;
     ranked.push({ f, sc: scoreFoodName(f.name, raw) });
   }
   ranked.sort((a, b) => b.sc - a.sc || a.f.name.localeCompare(b.f.name));
