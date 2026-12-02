@@ -156,6 +156,9 @@ func (s *Store) listAliasStringsForFoodUnlocked(foodID string) []string {
 			out = append(out, al)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
 	return out
 }
 
