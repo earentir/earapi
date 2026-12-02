@@ -2,8 +2,20 @@ package health
 
 import (
 	"math"
+	"regexp"
 	"strings"
 )
+
+// Variant display suffix from the meal picker, e.g. " — With skin · cooked".
+var mealLineVariantSuffixRe = regexp.MustCompile(`(?i)\s*[—–-]\s*(skinless|with skin)\s*[·•.,]\s*(raw|cooked)\s*$`)
+
+func mealLineBaseName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	return strings.TrimSpace(mealLineVariantSuffixRe.ReplaceAllString(name, ""))
+}
 
 // BuildAliasFoodMap resolves mddata alias rows to catalog Food values for import scaling.
 func BuildAliasFoodMap(specs []FoodAliasFromMD, foods []Food) map[string]Food {
@@ -36,6 +48,36 @@ func MealLineMatchesFood(mealLine string, f *Food) bool {
 		return true
 	}
 	return strings.EqualFold(cleanFoodDisplayName(f.Name), mealLine)
+}
+
+// MealLineKeepsFood is true when an already-picked food_id should stay (catalog name or alias, optional variant suffix).
+// Token overlap like "chicken" vs "chicken ribs" is not enough.
+func MealLineKeepsFood(mealLine string, f *Food) bool {
+	if f == nil {
+		return false
+	}
+	base := strings.ToLower(mealLineBaseName(mealLine))
+	if base == "" {
+		return false
+	}
+	cat := strings.ToLower(cleanFoodDisplayName(f.Name))
+	return base == cat
+}
+
+func mealLineKeepsFoodWithAliases(mealLine string, f *Food, aliases []string) bool {
+	if MealLineKeepsFood(mealLine, f) {
+		return true
+	}
+	base := strings.ToLower(mealLineBaseName(mealLine))
+	if base == "" {
+		return false
+	}
+	for _, al := range aliases {
+		if strings.ToLower(strings.TrimSpace(al)) == base {
+			return true
+		}
+	}
+	return false
 }
 
 func foodForMealLine(name string, catalog []Food, byAlias map[string]Food) (*Food, bool) {

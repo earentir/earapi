@@ -69,7 +69,7 @@ func TestEnsureFoodAndLogNewItem(t *testing.T) {
 	if meal.SodiumMg != 40 {
 		t.Fatalf("sod %v", meal.SodiumMg)
 	}
-	if foods := st.ListFoods(); len(foods) != 1 {
-		t.Fatalf("foods %d", len(foods))
+	if foods := st.ListFoods(); len(foods) != 0 {
+		t.Fatalf("meal log must not create catalog foods, got %d", len(foods))
 	}
 }

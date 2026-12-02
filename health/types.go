@@ -45,12 +45,15 @@ type MealItem struct {
 	Name            string     `json:"name"`
 	FoodID          string     `json:"food_id,omitempty"`
 	StockLotID      string     `json:"stock_lot_id,omitempty"`
+	// Cut / Prep select a raw-food variant (skinless|with_skin × raw|cooked). Empty = catalog default.
+	Cut             string     `json:"cut,omitempty"`
+	Prep            string     `json:"prep,omitempty"`
 	Grams           float64    `json:"grams,omitempty"`
 	Count           float64    `json:"count,omitempty"` // units eaten when markdown uses ×N (wafers, bars, …)
 	Kcal            float64    `json:"kcal,omitempty"`
 	SodiumMg        float64    `json:"sodium_mg,omitempty"`
-	KcalPer100g     *float64   `json:"kcal_per_100g,omitempty"`      // create/update catalog on log
-	SodiumMgPer100g *float64   `json:"sodium_mg_per_100g,omitempty"` // create/update catalog on log
+	KcalPer100g     *float64   `json:"kcal_per_100g,omitempty"`      // one-off line density; does not write the catalog
+	SodiumMgPer100g *float64   `json:"sodium_mg_per_100g,omitempty"`
 	Note            string     `json:"note,omitempty"`
 	// EdibleFraction overrides catalog yield for this line (0–1); omit to use food default.
 	EdibleFraction  *float64   `json:"edible_fraction,omitempty"`

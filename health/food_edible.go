@@ -41,6 +41,12 @@ func edibleFractionForItem(f *Food, it *MealItem) float64 {
 	if it != nil && it.EdibleFraction != nil {
 		return clampEdibleFraction(*it.EdibleFraction)
 	}
+	if f != nil && it != nil && f.Variants != nil && f.Variants.Enabled && strings.TrimSpace(it.Cut) != "" {
+		prof := variantCutProfile(f.Variants, it.Cut)
+		if prof.EdibleFraction != nil {
+			return clampEdibleFraction(*prof.EdibleFraction)
+		}
+	}
 	return edibleFractionFromFood(f)
 }
 

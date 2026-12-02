@@ -1,7 +1,6 @@
 package health
 
 import (
-	"fmt"
 	"math"
 	"strings"
 )
@@ -75,11 +74,6 @@ func (s *Store) PrepareMealSlot(meal *MealSlot, ensureFoods []Food) ([]Food, err
 		if it.StockLotID != "" && len(it.Parts) > 0 {
 			it.Parts = nil
 		}
-		added, err := s.ensureItemTree(it)
-		if err != nil {
-			return nil, err
-		}
-		created = append(created, added...)
 		if err := s.ScaleItemFromFood(it); err != nil {
 			return nil, err
 		}
@@ -87,47 +81,6 @@ func (s *Store) PrepareMealSlot(meal *MealSlot, ensureFoods []Food) ([]Food, err
 	RecomputeMealSlotTotalsFromItems(meal)
 	FinalizeMealTotals(meal)
 	return created, nil
-}
-
-func (s *Store) ensureItemTree(it *MealItem) ([]Food, error) {
-	added, err := s.maybeEnsureFoodFromItem(it)
-	if err != nil {
-		return nil, err
-	}
-	for i := range it.Parts {
-		more, err := s.ensureItemTree(&it.Parts[i])
-		if err != nil {
-			return nil, err
-		}
-		added = append(added, more...)
-	}
-	return added, nil
-}
-
-func (s *Store) maybeEnsureFoodFromItem(it *MealItem) ([]Food, error) {
-	if it.KcalPer100g == nil && it.SodiumMgPer100g == nil {
-		return nil, nil
-	}
-	name := strings.TrimSpace(it.Name)
-	if name == "" {
-		return nil, fmt.Errorf("%w: name required to add food from item", ErrInvalidInput)
-	}
-	got, isNew, err := s.EnsureFood(Food{
-		ID:              it.FoodID,
-		Name:            name,
-		KcalPer100g:     it.KcalPer100g,
-		SodiumMgPer100g: it.SodiumMgPer100g,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if it.FoodID == "" {
-		it.FoodID = got.ID
-	}
-	if isNew {
-		return []Food{got}, nil
-	}
-	return nil, nil
 }
 
 // MealItemIsCatalogLinked is true when this line (or any part) has food_id or stock_lot_id.

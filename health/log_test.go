@@ -51,8 +51,8 @@ func TestApplyLogMealAndNewFood(t *testing.T) {
 	if tot := out.Day.Totals.Kcal; tot < 363 || tot > 365 {
 		t.Fatalf("day kcal %v want ~364 (331 catalog + 10%% once)", tot)
 	}
-	if st.FoodCount() != 2 {
-		t.Fatalf("foods %d", st.FoodCount())
+	if st.FoodCount() != 1 {
+		t.Fatalf("foods %d want pasta only (meal lines must not insert catalog rows)", st.FoodCount())
 	}
 }
 

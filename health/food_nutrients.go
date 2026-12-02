@@ -55,6 +55,40 @@ func sodPer100FromLabel(f *Food) *float64 {
 	return &v
 }
 
+func nutrientsForMealItem(it *MealItem, f *Food) (kcal, sod *float64) {
+	if f != nil && it != nil && f.Variants != nil && f.Variants.Enabled {
+		cut := strings.TrimSpace(it.Cut)
+		prep := strings.TrimSpace(it.Prep)
+		if cut != "" || prep != "" {
+			if cut == "" {
+				cut = f.Variants.DefaultCut
+			}
+			if prep == "" {
+				prep = f.Variants.DefaultPrep
+			}
+			if n := variantNutrition(f.Variants, cut, prep); n != nil {
+				if n.KcalPer100g != nil || n.SodiumMgPer100g != nil {
+					return n.KcalPer100g, n.SodiumMgPer100g
+				}
+			}
+		}
+	}
+	return nutrientsForFood(f)
+}
+
+func scaleMealItemFromPer100(it *MealItem) bool {
+	if it == nil || it.Grams <= 0 {
+		return false
+	}
+	if it.KcalPer100g != nil {
+		it.Kcal = *it.KcalPer100g * it.Grams / 100
+	}
+	if it.SodiumMgPer100g != nil {
+		it.SodiumMg = *it.SodiumMgPer100g * it.Grams / 100
+	}
+	return it.Kcal > 0 || it.SodiumMg > 0
+}
+
 func nutrientsForFood(f *Food) (kcal, sod *float64) {
 	if f == nil {
 		return nil, nil

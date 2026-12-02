@@ -1295,10 +1295,15 @@ func (s *Store) scaleItemFromFoodUnlocked(it *MealItem, active map[string]bool, 
 		persistID := false
 		if it.FoodID != "" {
 			f, ok = s.foodByIDOrAliasUnlocked(it.FoodID)
-			if ok && f != nil && strings.TrimSpace(it.Name) != "" && !MealLineMatchesFood(it.Name, f) {
-				if aliasF, aliasOK := s.foodByAliasUnlocked(it.Name); !aliasOK || aliasF == nil || aliasF.ID != f.ID {
-					it.FoodID = ""
-					f, ok = nil, false
+			if ok && f != nil && strings.TrimSpace(it.Name) != "" {
+				als := s.listAliasStringsForFoodUnlocked(f.ID)
+				if !mealLineKeepsFoodWithAliases(it.Name, f, als) {
+					if aliasF, aliasOK := s.foodByAliasUnlocked(mealLineBaseName(it.Name)); !aliasOK || aliasF == nil || aliasF.ID != f.ID {
+						it.FoodID = ""
+						it.Cut = ""
+						it.Prep = ""
+						f, ok = nil, false
+					}
 				}
 			}
 		}
@@ -1325,7 +1330,7 @@ func (s *Store) scaleItemFromFoodUnlocked(it *MealItem, active map[string]bool, 
 		if strings.TrimSpace(it.Name) == "" {
 			it.Name = f.Name
 		}
-		kcal100, sod100 := nutrientsForFood(f)
+		kcal100, sod100 := nutrientsForMealItem(it, f)
 		if kcal100 != nil && (it.Kcal == 0 || stalePer100KcalLine(it, *kcal100)) {
 			it.Kcal = mealItemKcalFromFood(it, f, kcal100)
 		}
@@ -1335,6 +1340,9 @@ func (s *Store) scaleItemFromFoodUnlocked(it *MealItem, active map[string]bool, 
 		return it.Kcal > 0
 	}
 	if scaleFromCatalog() {
+		return nil
+	}
+	if scaleMealItemFromPer100(it) {
 		return nil
 	}
 	if s.scaleItemFromStockUnlockedVis(it, active) {
@@ -1407,7 +1415,7 @@ func scaleItemFromFoodWithCatalog(it *MealItem, catalog []Food, byAlias map[stri
 	if strings.TrimSpace(it.Name) == "" {
 		it.Name = f.Name
 	}
-	kcal100, sod100 := nutrientsForFood(f)
+	kcal100, sod100 := nutrientsForMealItem(it, f)
 	applyCatalogMacrosToItem(it, f, kcal100, sod100)
 	return nil
 }
