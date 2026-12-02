@@ -65,38 +65,6 @@ func stockGramsByLotID(items []MealItem) map[string]float64 {
 	return out
 }
 
-// linkMealItemsToStock attaches stock_lot_id when the line name clearly matches an active lot.
-func (s *Store) linkMealItemsToStock(items *[]MealItem) {
-	if items == nil || len(*items) == 0 {
-		return
-	}
-	lots, err := s.ListStockLots(true)
-	if err != nil || len(lots) == 0 {
-		return
-	}
-	for i := range *items {
-		linkOneMealItemToStock(&(*items)[i], lots)
-	}
-}
-
-func linkOneMealItemToStock(it *MealItem, lots []StockLot) {
-	if it == nil {
-		return
-	}
-	if len(it.Parts) > 0 {
-		for j := range it.Parts {
-			linkOneMealItemToStock(&it.Parts[j], lots)
-		}
-		return
-	}
-	if it.StockLotID != "" || it.Grams <= 0 {
-		return
-	}
-	if id := matchMealItemToStockLot(it.Name, lots); id != "" {
-		it.StockLotID = id
-	}
-}
-
 // cloneStockRecipeParts copies batch ingredient lines and drops stock_lot_id when it points at the batch itself (avoids infinite re-expand).
 func cloneStockRecipeParts(lot StockLot) []MealItem {
 	parts := append([]MealItem(nil), lot.Items...)
@@ -189,43 +157,6 @@ func (s *Store) scaleItemFromStockUnlockedVis(it *MealItem, active map[string]bo
 		scaled = scaleMealItemFromStockLotMacros(it, lot)
 	}
 	return scaled
-}
-
-func matchMealItemToStockLot(name string, lots []StockLot) string {
-	n := strings.ToLower(strings.TrimSpace(name))
-	if n == "" {
-		return ""
-	}
-	if strings.Contains(n, "soup-tomato") || strings.Contains(n, "soup tomato") {
-		for _, lot := range lots {
-			if strings.Contains(strings.ToLower(lot.Name), "soup-tomato") {
-				return lot.ID
-			}
-		}
-	}
-	if strings.Contains(n, "non-tomato") {
-		for _, lot := range lots {
-			if strings.Contains(strings.ToLower(lot.Name), "non-tomato") {
-				return lot.ID
-			}
-		}
-	}
-	for _, lot := range lots {
-		ln := strings.ToLower(strings.TrimSpace(lot.Name))
-		if ln == "" {
-			continue
-		}
-		if n == ln {
-			return lot.ID
-		}
-		if len(ln) >= 10 && strings.Contains(n, ln) {
-			return lot.ID
-		}
-		if len(n) >= 10 && strings.Contains(ln, n) {
-			return lot.ID
-		}
-	}
-	return ""
 }
 
 // syncStockForMealSlotChange records meal ledger lines when stock_lot_id grams change (caller must hold s.mu).

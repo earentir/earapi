@@ -295,10 +295,6 @@ func primaryEdibleGrams(ch string) float64 {
 	return 0
 }
 
-func lastEdibleGrams(ch string) float64 {
-	return primaryEdibleGrams(ch)
-}
-
 func lastMeatGrams(ch string) float64 {
 	matches := itemMeatGramsRe.FindAllStringSubmatch(ch, -1)
 	if len(matches) == 0 {

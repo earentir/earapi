@@ -298,10 +298,6 @@ func catalogMatchesMealLine(catalogName, mealLine string) bool {
 	return true
 }
 
-func allQueryTokensInName(name, q string) bool {
-	return catalogMatchesMealLine(name, q)
-}
-
 func filterFoodsForMealLine(foods []Food, mealLine string) []Food {
 	var out []Food
 	for _, f := range foods {

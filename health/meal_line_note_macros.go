@@ -49,21 +49,6 @@ func applyMealItemNoteMacros(it *MealItem) {
 	}
 }
 
-func scaleMealItemMacros(it *MealItem, factor float64) {
-	if it == nil || factor <= 0 || factor == 1 {
-		return
-	}
-	if it.Kcal > 0 {
-		it.Kcal *= factor
-	}
-	if it.SodiumMg > 0 {
-		it.SodiumMg *= factor
-	}
-	for i := range it.Parts {
-		scaleMealItemMacros(&it.Parts[i], factor)
-	}
-}
-
 func rollUpDishMacrosFromParts(it *MealItem) {
 	if it == nil || len(it.Parts) == 0 {
 		return
