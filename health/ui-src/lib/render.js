@@ -359,7 +359,7 @@ function daySummaryPanel() {
     const metricsHtml = t
       ? `<div class="text-sm font-mono tabular-nums">
           <span class="font-semibold">${fmt(t.kcal, 0)}</span><span class="text-base-content/60"> kcal</span>${slotLegacyDiffDot(slot, "kcal")}
-          <span class="mx-1 text-base-content/30">·</span>
+          <span class="mx-1 text-base-content/30">-</span>
           <span class="font-semibold">${fmt(t.sodium_mg, 0)}</span><span class="text-base-content/60"> mg</span>${slotLegacyDiffDot(slot, "sodium")}
         </div>`
       : `<span class="font-mono tabular-nums text-base-content/60">${EMPTY_CELL}</span>`;
@@ -444,7 +444,7 @@ function mealItemsLookLikeBlob(items) {
 }
 
 function mealLineBaseName(name) {
-  return String(name ?? "").trim().replace(/\s*[—–-]\s*(skinless|with skin)\s*[·•.,]\s*(raw|cooked)\s*$/i, "").trim();
+  return String(name ?? "").trim().replace(/\s*[—–-]\s*(skinless|with skin)\s*[·•.,-]\s*(raw|cooked)\s*$/i, "").trim();
 }
 
 function mealLineKeepsFood(it, food) {
@@ -588,11 +588,11 @@ function foodPickList(slot, i, partIdx, it, options) {
     const rows = foodVariantPickChoices(f, label);
     if (rows.length <= 1 && !rows[0]?.value) {
       return [`<li><button type="button" class="${SUGGEST_BTN}" data-resolve-food="${esc(f.id)}:${esc(slot)}:${i}${partIdx == null ? "" : `:${partIdx}`}" title="Save alias for this line name">
-        ${esc(label)} <span class="text-base-content/60">${esc(rows[0]?.hint || foodCatalogPickHint(f) || "—")}</span>
+        ${esc(label)} <span class="text-base-content/60">${esc(rows[0]?.hint || foodCatalogPickHint(f) || EMPTY_CELL)}</span>
       </button></li>`];
     }
     return rows.map((ch) => `<li><button type="button" class="${SUGGEST_BTN}" data-resolve-food="${esc(f.id)}:${esc(slot)}:${i}${partIdx == null ? "" : `:${partIdx}`}" data-pick-variant="${esc(ch.value)}" title="Save alias for this line name">
-        ${esc(ch.label)} <span class="text-base-content/60">${esc(ch.hint || "—")}</span>
+        ${esc(ch.label)} <span class="text-base-content/60">${esc(ch.hint || EMPTY_CELL)}</span>
       </button></li>`);
   }).join("")}</ul>`;
 }
@@ -990,7 +990,7 @@ function itemNutritionIssue(slot, idx, partIdx) {
     : state.mealDraft?.[slot]?.items?.[idx]?.parts?.[partIdx];
   const gap = itemGapFor(slot, idx, partIdx);
   if (gap?.note === "missing_food" || itemMissingCatalogFood(it)) {
-    return { msg: "Catalog food missing — choose a replacement when deleting foods", missingFood: true };
+    return { msg: "Catalog food missing - choose a replacement when deleting foods", missingFood: true };
   }
   if (gap) {
     const msg = (gap.note || "").trim() || "Missing catalog data to compute this line";
@@ -1125,7 +1125,7 @@ function nameGramsRow(slot, i, it, partIdx) {
     ? `<button type="button" class="btn btn-outline btn-xs shrink-0${stockPickOn ? " btn-primary" : ""}" data-stock-pick="${esc(slot)}:${i}${partIdx == null ? "" : `:${partIdx}`}" title="Choose from fridge stock (batches only)" aria-label="Choose from fridge stock" aria-pressed="${stockPickOn ? "true" : "false"}">fridge</button>`
     : "";
   const stockHint = stockLot && !needPer100g
-    ? `<span class="btn btn-outline btn-xs shrink-0 pointer-events-none" title="${esc(stockLot.name)} — linked from fridge">stock</span>`
+    ? `<span class="btn btn-outline btn-xs shrink-0 pointer-events-none" title="${esc(stockLot.name)} - linked from fridge">stock</span>`
     : "";
   const nameTitle = needPer100g ? "Not in Foods or Stock: set per 100 g in the kcal and Na columns" : "";
   const nameInput = `<div class="relative min-w-0 flex-1 w-full" data-meal-suggest>
@@ -1432,7 +1432,7 @@ function stockReadonlyPartRow(p) {
   return `<div class="${ITEM_ROW}" data-meal-row data-meal-part>
     <span class="${MEAL_ICON_SPACER}" aria-hidden="true"></span>
     <span class="min-w-0 truncate meal-item-name">${esc(p.name)}</span>
-    <span class="text-right font-mono tabular-nums text-sm">—</span>
+    <span class="text-right font-mono tabular-nums text-sm">${EMPTY_CELL}</span>
     <span class="text-right font-mono tabular-nums text-sm">${g ? fmt(g, 0) : "-"}</span>
     <span class="text-right font-mono tabular-nums text-sm">${kcal != null ? fmt(kcal, 0) : "-"}</span>
     <span class="text-right font-mono tabular-nums text-sm">${na != null ? fmt(na, 0) : "-"}</span>
@@ -1450,7 +1450,7 @@ function stockLotIngredientsBlock(lot) {
       <div class="${ITEM_ROW}" data-meal-row>
         <span class="${MEAL_ICON_SPACER}"></span>
         <span class="text-base-content/60 text-sm meal-item-name">Ingredients (full batch)</span>
-        <span class="text-right text-base-content/60 text-sm">—</span>
+        <span class="text-right text-base-content/60 text-sm">${EMPTY_CELL}</span>
         <span class="text-right font-mono tabular-nums text-sm" title="ingredient rows / recipe total g">${stats.count} ${fmt(stats.grams, 0)}</span>
         <span class="text-right font-mono tabular-nums text-sm">-</span>
         <span class="text-right font-mono tabular-nums text-sm">-</span>
@@ -1878,7 +1878,7 @@ function foodAliasesForId(foodId) {
 
 function foodAliasChipsHtml(aliases) {
   if (!aliases?.length) {
-    return `<p class="text-sm text-base-content/60 m-0">No aliases yet — meal lines use exact catalog name or fuzzy match.</p>`;
+    return `<p class="text-sm text-base-content/60 m-0">No aliases yet - meal lines use exact catalog name or fuzzy match.</p>`;
   }
   return `<div class="flex flex-wrap gap-2" role="list">${aliases.map((alias) =>
     `<span class="badge badge-outline gap-1 pr-0 font-normal" role="listitem">
@@ -1906,7 +1906,7 @@ async function addFoodAliases(foodId, names) {
 function foodFormAliasesSectionHtml(foodId) {
   const listInner = foodId
     ? foodAliasChipsHtml(foodAliasesForId(foodId))
-    : `<p class="text-sm text-base-content/60 m-0">Aliases saved with the food — one per line on the right.</p>`;
+    : `<p class="text-sm text-base-content/60 m-0">Aliases saved with the food - one per line on the right.</p>`;
   const saveHint = foodId
     ? ""
     : `<p class="text-xs text-base-content/60 mt-1 m-0">Lines above are saved when you click Add food.</p>`;
@@ -1996,7 +1996,7 @@ function foodCatalogPickHint(f) {
   if (foodFormKindFromFood(f) === "raw" && f?.variants?.enabled && f?.kcal_per_100g != null) {
     const cut = (f.variants.default_cut || "skinless").replace(/_/g, " ");
     const prep = f.variants.default_prep || "cooked";
-    return `${fmt(f.kcal_per_100g, 0)} kcal/100g · ${cut} · ${prep}`;
+    return `${fmt(f.kcal_per_100g, 0)} kcal/100g - ${cut} - ${prep}`;
   }
   if (f?.kcal_per_100g != null) return `${fmt(f.kcal_per_100g, 0)} kcal/100g`;
   return "";
@@ -2020,7 +2020,7 @@ function applyCatalogFoodToMealItem(target, food, labelName, { cut, prep } = {})
 function foodPickButtonHtml({ foodId, pickLabel, variant, label, hint, slot, idx, partAttr = "" }) {
   const vAttr = variant ? ` data-pick-variant="${esc(variant)}"` : "";
   return `<li><button type="button" class="${SUGGEST_BTN}" data-pick-food="${esc(foodId)}" data-pick-label="${esc(pickLabel)}" data-slot="${esc(slot)}" data-idx="${idx}"${partAttr}${vAttr}>
-      ${esc(label)} <span class="text-base-content/60">${esc(hint || "—")}</span>
+      ${esc(label)} <span class="text-base-content/60">${esc(hint || EMPTY_CELL)}</span>
     </button></li>`;
 }
 
@@ -2082,7 +2082,7 @@ function foodLabelAmount(per100, labelG, { decimals = 1 } = {}) {
 }
 
 function foodFormPer100Cell(val, unit = "") {
-  if (val == null || !Number.isFinite(val)) return `<span class="font-mono tabular-nums text-base-content/60">—</span>`;
+  if (val == null || !Number.isFinite(val)) return `<span class="font-mono tabular-nums text-base-content/60">${EMPTY_CELL}</span>`;
   const n = unit === "kcal" ? fmt(val, 0) : fmt(val, val < 10 ? 2 : 1);
   return `<span class="font-mono tabular-nums">${esc(n)}${unit ? ` <span class="text-base-content/60">${unit}</span>` : ""}</span>`;
 }
@@ -2189,10 +2189,10 @@ function foodLooksCookedName(f) {
 }
 
 const FOOD_VARIANT_DEF_OPTS = [
-  ["skinless:raw", "Skinless · raw"],
-  ["skinless:cooked", "Skinless · cooked"],
-  ["with_skin:raw", "With skin · raw"],
-  ["with_skin:cooked", "With skin · cooked"],
+  ["skinless:raw", "Skinless - raw"],
+  ["skinless:cooked", "Skinless - cooked"],
+  ["with_skin:raw", "With skin - raw"],
+  ["with_skin:cooked", "With skin - cooked"],
 ];
 
 function foodVariantsFromFood(f) {
@@ -2256,7 +2256,7 @@ function foodVariantPickChoices(f, displayName) {
     const block = foodVariantNutritionBlock(f, cut, prep);
     if (!variantBlockHasData(block)) continue;
     const hint = block?.kcal_per_100g != null ? `${fmt(block.kcal_per_100g, 0)} kcal/100g` : foodCatalogPickHint(f);
-    out.push({ value, label: `${baseName} — ${shortLab}`, hint });
+    out.push({ value, label: `${baseName} - ${shortLab}`, hint });
   }
   if (!out.length) {
     const value = `${f?.variants?.default_cut || "skinless"}:${f?.variants?.default_prep || "cooked"}`;
@@ -2280,12 +2280,12 @@ function foodVariantDualFieldHtml(cut, label, fieldKey, apiKey, rawBlock, cooked
       <span class="flex flex-col gap-0.5">
         <span class="text-[0.65rem] uppercase opacity-50">raw</span>
         <input class="${FF_INP}" data-ff-v-cut="${esc(cut)}" data-ff-v-prep="raw" data-ff-v-field="${esc(fieldKey)}"
-          value="${esc(rawVal)}" inputmode="decimal" placeholder="—" title="Raw">
+          value="${esc(rawVal)}" inputmode="decimal" placeholder="${EMPTY_CELL}" title="Raw">
       </span>
       <span class="flex flex-col gap-0.5" data-ff-v-cooked-col>
         <span class="text-[0.65rem] uppercase opacity-50">cooked</span>
         <input class="${FF_INP}" data-ff-v-cut="${esc(cut)}" data-ff-v-prep="cooked" data-ff-v-field="${esc(fieldKey)}"
-          value="${esc(cookedVal)}" inputmode="decimal" placeholder="—" title="Cooked">
+          value="${esc(cookedVal)}" inputmode="decimal" placeholder="${EMPTY_CELL}" title="Cooked">
       </span>
     </div>
   </label>`;
@@ -2518,9 +2518,9 @@ function refreshFoodFormVariantPreview(overlay) {
   const pct = numOrUndef(overlay.querySelector("[data-ff-edible-top]")?.value
     ?? overlay.querySelector(`[data-ff-v-edible-pct="${cut}"]`)?.value);
   const yieldNote = pct != null && pct > 0 && pct < 100
-    ? ` · meal g × ${fmt(pct, 1)}% edible`
+    ? ` - meal g x ${fmt(pct, 1)}% edible`
     : "";
-  host.innerHTML = `<p class="text-xs text-base-content/60 mb-1 m-0">Catalog default · ${esc(cut.replace("_", " "))} · ${esc(prep)} (per 100 g edible)${esc(yieldNote)}</p>
+  host.innerHTML = `<p class="text-xs text-base-content/60 mb-1 m-0">Catalog default - ${esc(cut.replace("_", " "))} - ${esc(prep)} (per 100 g edible)${esc(yieldNote)}</p>
     ${foodFormPer100GridHtml(rows)}`;
 }
 
@@ -2666,7 +2666,7 @@ function foodFormFieldsHtml(f) {
       <label class="form-control min-w-0 flex-1">
         <span class="flex flex-wrap items-center justify-between gap-2">
           <span class="${FF_LABEL}" data-ff-na-label>${useSalt ? "Salt g total" : "Sodium mg total"}</span>
-          <label class="label cursor-pointer gap-1.5 py-0 min-h-0" title="EU label: salt (NaCl) or sodium mg — one field; toggle switches unit (values are not converted).">
+          <label class="label cursor-pointer gap-1.5 py-0 min-h-0" title="EU label: salt (NaCl) or sodium mg - one field; toggle switches unit (values are not converted).">
             <span class="label-text-alt text-xs opacity-60">Na</span>
             ${daisyToggle({ checked: useSalt, extraAttrs: 'data-ff-use-salt aria-label="Use salt g instead of sodium mg"' })}
             <span class="label-text-alt text-xs opacity-60">salt</span>
@@ -2777,7 +2777,7 @@ function foodsView() {
   const cards = list.slice(0, 200).map((f) => {
     const aliases = foodAliasesForId(f.id);
     const aliasHint = aliases.length
-      ? `<p class="text-sm text-base-content/60 m-0" title="Meal-line aliases">${aliases.map((a) => esc(a)).join(" · ")}</p>`
+      ? `<p class="text-sm text-base-content/60 m-0" title="Meal-line aliases">${aliases.map((a) => esc(a)).join(", ")}</p>`
       : "";
     const pickHint = foodCatalogPickHint(f);
     const packLine = pickHint
@@ -2985,7 +2985,7 @@ function settingsView() {
       <p class="text-sm text-base-content/60 m-0">Colors the day total mg Na (same traffic-light pattern as kcal).</p>
       ${settingsBandLegend([
     ["green", "Green: below soft low"],
-    ["yellow", "Yellow: soft low – soft high (target band)"],
+    ["yellow", "Yellow: soft low - soft high (target band)"],
     ["orange", "Orange: above soft high, below ceiling"],
     ["red", "Red: at/above ceiling"],
   ])}
