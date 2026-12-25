@@ -19,6 +19,9 @@ func applyMealItemNoteMacros(it *MealItem) {
 	if it == nil || it.Grams <= 0 {
 		return
 	}
+	if it.OneOff {
+		return
+	}
 	if strings.TrimSpace(it.FoodID) != "" || strings.TrimSpace(it.StockLotID) != "" {
 		return
 	}

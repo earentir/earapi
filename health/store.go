@@ -1277,6 +1277,9 @@ func (s *Store) ScaleItemFromFood(it *MealItem) error {
 }
 
 func (s *Store) scaleItemFromFoodUnlocked(it *MealItem, active map[string]bool, foods []Food) error {
+	if applyOneOffMealItem(it) {
+		return nil
+	}
 	if len(it.Parts) > 0 {
 		return s.scaleDishUnlocked(it, active, foods)
 	}
@@ -1386,6 +1389,9 @@ func (s *Store) scaleDishUnlocked(it *MealItem, active map[string]bool, foods []
 }
 
 func scaleItemFromFoodWithCatalog(it *MealItem, catalog []Food, byAlias map[string]Food) error {
+	if applyOneOffMealItem(it) {
+		return nil
+	}
 	if len(it.Parts) > 0 {
 		return scaleDishWithCatalog(it, catalog, byAlias)
 	}

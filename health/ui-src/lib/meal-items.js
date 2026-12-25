@@ -43,6 +43,7 @@ export function partRowIsBlank(p) {
 }
 
 export function draftItemIsBlank(it) {
+  if (it?.one_off && Number(it.kcal) > 0) return false;
   return !itemHasParts(it)
     && !(it?.name || "").trim()
     && !(Number(it?.grams) > 0)
@@ -137,6 +138,7 @@ export function cloneDraftItem(it) {
     sodium_mg: it.sodium_mg != null ? it.sodium_mg : "",
     kcal_per_100g: foodID ? "" : (it.kcal_per_100g ?? ""),
     sodium_mg_per_100g: foodID ? "" : (it.sodium_mg_per_100g ?? ""),
+    one_off: !!it.one_off,
     note: it.note || "",
     is_set: isSet,
     parts,

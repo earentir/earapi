@@ -8,8 +8,11 @@ export function emptyItem() {
     prep: "",
     stock_lot_id: "",
     parts: [],
+    kcal: "",
+    sodium_mg: "",
     kcal_per_100g: "",
     sodium_mg_per_100g: "",
+    one_off: false,
     note: "",
     is_set: false,
   };

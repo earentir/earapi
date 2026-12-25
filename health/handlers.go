@@ -92,7 +92,7 @@ func (s *Service) handleHelp(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"auth":         "Send X-User and X-API-Key headers (or ?user=&token= on GET). Bearer token works with X-User.",
 		"ui":           "/health/ui/",
-		"llm_workflow": "GET /gaps once for rows missing per-100g or unscorable items (no kcal numbers in response). POST /fill with foods[] (batch EnsureFood) to upsert catalog and auto-recompute affected meals. POST /log for new eating. Items are name+grams or dishes with parts[]. Import/markdown splits + into structured items. Server computes kcal/sodium. EnsureFood fuzzy-matches existing catalog names before insert; responses may include foods_created[] and reply when new rows were added (user should review Foods in the web UI).",
+		"llm_workflow": "GET /gaps once for rows missing per-100g or unscorable items (no kcal numbers in response). POST /fill with foods[] (batch EnsureFood) to upsert catalog and auto-recompute affected meals. POST /log for new eating. Items are name+grams, dishes with parts[], or one_off restaurant lines (kcal required; name/grams/sodium optional — not catalog-linked). Import/markdown splits + into structured items. Server computes kcal/sodium except one_off plate kcal. EnsureFood fuzzy-matches existing catalog names before insert; responses may include foods_created[] and reply when new rows were added (user should review Foods in the web UI).",
 		"routes": []string{
 			"GET /health/v1/help",
 			"GET /health/v1/overview?days=14",
@@ -152,6 +152,7 @@ func (s *Service) handleHelp(c *gin.Context) {
 					}},
 					{"slot": "snack", "items": []gin.H{
 						{"name": "New bar", "grams": 45, "kcal_per_100g": 400, "sodium_mg_per_100g": 120},
+						{"kcal": 920, "one_off": true},
 					}},
 					{"slot": "dinner", "items": []gin.H{
 						{"name": "Salad", "grams": 250, "parts": []gin.H{

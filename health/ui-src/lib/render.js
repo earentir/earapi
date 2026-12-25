@@ -505,7 +505,7 @@ function stockLotForItem(it) {
 }
 
 function linkDraftItemFood(it) {
-  if (!it || itemHasParts(it)) return;
+  if (!it || itemHasParts(it) || it.one_off) return;
   if (it.stock_lot_id) return;
   const name = (it?.name || "").trim();
   if (!name) {
@@ -538,6 +538,7 @@ function foodItemLinked(it) {
 }
 
 function itemMissingCatalogFood(it) {
+  if (it?.one_off) return false;
   const fid = (it?.food_id || "").trim();
   if (!fid) return false;
   if (state.foods.some((f) => f.id === fid)) return false;
@@ -546,7 +547,7 @@ function itemMissingCatalogFood(it) {
 }
 
 function showFoodPickUi(it) {
-  if (!it || itemHasParts(it)) return false;
+  if (!it || itemHasParts(it) || it.one_off) return false;
   if (foodItemLinked(it)) return false;
   if (stockLotForItem(it)) return false;
   const name = (it?.name || "").trim();
@@ -556,7 +557,7 @@ function showFoodPickUi(it) {
 
 function foodPickOptions(it) {
   const name = (it?.name || "").trim();
-  if (!name || itemHasParts(it)) return [];
+  if (!name || itemHasParts(it) || it.one_off) return [];
   if (foodItemLinked(it)) return [];
   const strict = foodPickCandidates(state.foods, name);
   if (strict.length) {
@@ -671,7 +672,7 @@ async function resolveFoodPick(foodID, slot, idx, part, { cut, prep } = {}) {
 }
 
 function linkDraftItemStock(it) {
-  if (!it || itemHasParts(it)) return;
+  if (!it || itemHasParts(it) || it.one_off) return;
   if (!it.stock_lot_id) return;
   if (!state.stock.some((l) => l.id === it.stock_lot_id)) it.stock_lot_id = "";
 }
@@ -879,6 +880,10 @@ function ensureNameSuggestDismiss() {
 
 function suggestList(slot, i, partIdx, q, { isSetHeader = false } = {}) {
   if (stockPickOpen(slot, i, partIdx)) return "";
+  const suggestItem = partIdx == null
+    ? state.mealDraft?.[slot]?.items?.[i]
+    : state.mealDraft?.[slot]?.items?.[i]?.parts?.[partIdx];
+  if (suggestItem?.one_off) return "";
   const open = state.suggest.slot === slot && state.suggest.i === i
     && (state.suggest.p ?? -1) === (partIdx == null ? -1 : partIdx);
   const query = (q || "").trim();
@@ -963,6 +968,7 @@ function foodHasPer100Nutrition(f) {
 }
 
 function needsPer100gRow(it) {
+  if (it?.one_off) return false;
   if (!(it?.name || "").trim() || itemHasParts(it)) return false;
   const f = foodForItem(it);
   if (f && foodHasPer100Nutrition(f)) return false;
@@ -992,6 +998,9 @@ function itemNutritionIssue(slot, idx, partIdx) {
   const gap = itemGapFor(slot, idx, partIdx);
   if (gap?.note === "missing_food" || itemMissingCatalogFood(it)) {
     return { msg: "Catalog food missing - choose a replacement when deleting foods", missingFood: true };
+  }
+  if (it?.one_off && !(Number(it.kcal) > 0)) {
+    return { msg: "Enter plate kcal for this one-off line" };
   }
   if (gap) {
     const msg = (gap.note || "").trim() || "Missing catalog data to compute this line";
@@ -1076,18 +1085,21 @@ function nameGramsRow(slot, i, it, partIdx) {
   const nutritionIssue = itemNutritionIssue(slot, i, partIdx);
   const partAttr = isPart ? ` data-part="${partIdx}"` : "";
   const isSetHeader = !isPart && itemHasParts(it);
+  const isOneOff = !isPart && !!it.one_off && slot !== "stock";
   const computedSet = isSetHeader ? computedMealItem(slot, i, null) : null;
   const setPartComplete = (p) => (p?.name || "").trim() && (Number(p.grams) > 0 || Number(p.count) > 0);
   const setPartCount = (it.parts || []).filter(setPartComplete).length;
   const gramsPh = isPart ? "g" : "g";
-  const namePh = isPart ? "Ingredient" : (isSetHeader ? (slot === "stock" ? "Batch name" : "Set name") : "Food");
-  const countCell = isSetHeader
+  const namePh = isPart ? "Ingredient" : (isSetHeader ? (slot === "stock" ? "Batch name" : "Set name") : (isOneOff ? "Label (optional)" : "Food"));
+  const countCell = isSetHeader || isOneOff
     ? `<span class="text-right text-base-content/60 text-sm">${EMPTY_CELL}</span>`
     : `<input class="${MEAL_INP_NUM} ${MEAL_INP_H}" data-field="count" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.count)}" placeholder="×" inputmode="decimal" title="How many units (e.g. 4 wafers)">`;
   const setGrams = Number(computedSet?.grams) || Number(it.grams) || 0;
   const gramsCell = isSetHeader
     ? `<span class="text-right font-mono tabular-nums text-sm" title="${setPartCount} ingredients, ${fmt(setGrams, 0)} g total">${fmt(setGrams, 0)} <span class="text-base-content/60">g, ${setPartCount} items</span></span>`
-    : `<input class="${MEAL_INP_NUM} ${MEAL_INP_H}" data-field="grams" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.grams)}" placeholder="${gramsPh}" inputmode="decimal" title="grams total (or leave blank with × count)">`;
+    : (isOneOff
+      ? `<span class="text-right text-base-content/60 text-sm" title="Grams not required for one-off kcal">${EMPTY_CELL}</span>`
+      : `<input class="${MEAL_INP_NUM} ${MEAL_INP_H}" data-field="grams" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.grams)}" placeholder="${gramsPh}" inputmode="decimal" title="grams total (or leave blank with × count)">`);
   const issueBtn = nutritionIssue
     ? "warn"
     : "";
@@ -1102,6 +1114,8 @@ function nameGramsRow(slot, i, it, partIdx) {
   let lead;
   if (isPart) {
     lead = `<span class="${MEAL_ICON_SPACER}" aria-hidden="true"></span>`;
+  } else if (isOneOff) {
+    lead = `<span class="${MEAL_ICON_SPACER} flex items-center justify-center" title="One-off plate kcal"><span class="badge badge-sm badge-accent badge-outline">kcal</span></span>`;
   } else if (!itemHasParts(it)) {
     const leadTitle = nutritionIssue ? nutritionIssue.msg : "Convert to set";
     lead = rowIconBtn(`data-make-dish="${esc(slot)}:${i}"`, leadTitle, MEAL_ICON_MAKE_SET, issueBtn);
@@ -1119,8 +1133,12 @@ function nameGramsRow(slot, i, it, partIdx) {
   const pickBtn = canPick
     ? `<button type="button" class="btn btn-outline btn-xs shrink-0  " data-food-pick="${esc(slot)}:${i}${partIdx == null ? "" : `:${partIdx}`}" title="${esc(pickOpts.length ? `${pickOpts.length} catalog match${pickOpts.length === 1 ? "" : "es"}: pick one` : "Pick food from catalog")}" aria-label="Pick food from catalog">pick</button>`
     : "";
+  const canOneOff = !isPart && !isSetHeader && slot !== "stock";
+  const oneOffBtn = canOneOff
+    ? `<button type="button" class="btn btn-xs shrink-0${isOneOff ? " btn-accent" : " btn-outline"}" data-one-off="${esc(slot)}:${i}" title="${isOneOff ? "Use catalog / per-100 g instead" : "One-off plate kcal only (grams optional)"}" aria-label="${isOneOff ? "Turn off one-off kcal" : "One-off plate kcal"}" aria-pressed="${isOneOff ? "true" : "false"}">one-off</button>`
+    : "";
   const stockLot = stockLotForItem(it);
-  const canStockPick = !isSetHeader && activeStockLots().length > 0 && !stockLot;
+  const canStockPick = !isOneOff && !isSetHeader && activeStockLots().length > 0 && !stockLot;
   const stockPickOn = stockPickOpen(slot, i, partIdx);
   const stockPickBtn = canStockPick
     ? `<button type="button" class="btn btn-outline btn-xs shrink-0${stockPickOn ? " btn-primary" : ""}" data-stock-pick="${esc(slot)}:${i}${partIdx == null ? "" : `:${partIdx}`}" title="Choose from fridge stock (batches only)" aria-label="Choose from fridge stock" aria-pressed="${stockPickOn ? "true" : "false"}">fridge</button>`
@@ -1130,7 +1148,7 @@ function nameGramsRow(slot, i, it, partIdx) {
     : "";
   const nameTitle = needPer100g ? "Not in Foods or Stock: set per 100 g in the kcal and Na columns" : "";
   const nameInput = `<div class="relative min-w-0 flex-1 w-full" data-meal-suggest>
-        <span class="flex items-center gap-1.5 min-w-0 w-full">${stockHint}${stockPickBtn}${pickBtn}<input class="${MEAL_INP} ${MEAL_INP_H} min-w-0 flex-1 w-full" data-field="name" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.name)}" placeholder="${namePh}" autocomplete="off"${nameTitle ? ` title="${esc(nameTitle)}"` : ""}>${moveItem}</span>
+        <span class="flex items-center gap-1.5 min-w-0 w-full">${stockHint}${stockPickBtn}${pickBtn}${oneOffBtn}<input class="${MEAL_INP} ${MEAL_INP_H} min-w-0 flex-1 w-full" data-field="name" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.name)}" placeholder="${namePh}" autocomplete="off"${nameTitle ? ` title="${esc(nameTitle)}"` : ""}>${moveItem}</span>
         ${stockPickList(slot, i, partIdx, it)}
         ${foodPickList(slot, i, partIdx, it, pickOpts)}
         ${suggestList(slot, i, partIdx, it.name, { isSetHeader })}
@@ -1140,12 +1158,16 @@ function nameGramsRow(slot, i, it, partIdx) {
     : "";
   const kcalDisplay = itemKcalCell(slot, i, partIdx);
   const naDisplay = itemNaCell(slot, i, partIdx);
-  const kcalCellOut = needPer100g
-    ? kcalCell
-    : `<span class="text-right font-mono tabular-nums text-sm">${kcalDisplay}</span>`;
-  const naCell = needPer100g
-    ? `<input class="${MEAL_INP_NUM}" data-field="sodium_mg_per_100g" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.sodium_mg_per_100g)}" placeholder="Na/100g" inputmode="decimal" title="sodium mg per 100 g (not in catalog)">`
-    : `<span class="text-right font-mono tabular-nums text-sm">${naDisplay}</span>`;
+  const kcalCellOut = isOneOff
+    ? `<input class="${MEAL_INP_NUM} ${MEAL_INP_H}" data-field="kcal" data-slot="${esc(slot)}" data-idx="${i}" value="${esc(it.kcal)}" placeholder="kcal" inputmode="decimal" title="Plate kcal (restaurant / one-off)">`
+    : (needPer100g
+      ? kcalCell
+      : `<span class="text-right font-mono tabular-nums text-sm">${kcalDisplay}</span>`);
+  const naCell = isOneOff
+    ? `<span class="text-right text-base-content/60 text-sm" title="Sodium not required for one-off kcal">${EMPTY_CELL}</span>`
+    : (needPer100g
+      ? `<input class="${MEAL_INP_NUM}" data-field="sodium_mg_per_100g" data-slot="${esc(slot)}" data-idx="${i}"${partAttr} value="${esc(it.sodium_mg_per_100g)}" placeholder="Na/100g" inputmode="decimal" title="sodium mg per 100 g (not in catalog)">`
+      : `<span class="text-right font-mono tabular-nums text-sm">${naDisplay}</span>`);
   const nameCell = nameInput;
   const rowCls = [
     isSetHeader ? "bg-base-200/30 rounded-box" : "",
@@ -1229,6 +1251,10 @@ function itemNutrientTags(it) {
 }
 
 function formatItemLine(it) {
+  if (it?.one_off && Number(it.kcal) > 0) {
+    const label = (it.name || "").trim() || "One-off";
+    return `${label} ${fmt(it.kcal, 0)} kcal`;
+  }
   if (!it?.name) return "";
   if (it.parts && it.parts.length) {
     const inner = it.parts.filter((p) => p.name).map((p) => `${p.name} ${p.grams || 0}g`).join(" + ");
@@ -1239,7 +1265,7 @@ function formatItemLine(it) {
 
 function mealText(m) {
   if (!m) return "";
-  const items = (m.items || []).filter((it) => it.name).map(formatItemLine);
+  const items = (m.items || []).filter((it) => it.name || (it.one_off && Number(it.kcal) > 0)).map(formatItemLine);
   if (items.length) return items.join(", ");
   const raw = (m.raw || "").replace(/\s+/g, " ").trim();
   if (!raw || raw === "-" || raw === "\u2014" || /^[-\u2014\-]+$/.test(raw) || /^[-\u2014]\s*\(no /i.test(raw)) return "";
@@ -3249,7 +3275,7 @@ function bind() {
           p: inp.dataset.part == null ? -1 : Number(inp.dataset.part),
           q: inp.value,
         };
-        linkDraftItemFood(target);
+        if (!target.one_off) linkDraftItemFood(target);
         scheduleMealFieldRender();
       }
     });
@@ -3305,11 +3331,36 @@ function bind() {
       render();
     });
   });
+  app?.querySelectorAll("[data-one-off]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const [slot, i] = b.dataset.oneOff.split(":");
+      const it = state.mealDraft[slot]?.items[Number(i)];
+      if (!it || itemHasParts(it) || slot === "stock") return;
+      it.one_off = !it.one_off;
+      if (it.one_off) {
+        it.food_id = "";
+        it.cut = "";
+        it.prep = "";
+        it.stock_lot_id = "";
+        it.kcal_per_100g = "";
+        it.sodium_mg_per_100g = "";
+        it.parts = [];
+        it.is_set = false;
+        const computed = computedMealItem(slot, Number(i), null);
+        if (!(Number(it.kcal) > 0) && Number(computed?.kcal) > 0) it.kcal = computed.kcal;
+        state.foodPick = null;
+        state.stockPick = null;
+        clearNameSuggest();
+      }
+      scheduleSaveDay();
+      render();
+    });
+  });
   app?.querySelectorAll("[data-make-dish]").forEach((b) => {
     b.addEventListener("click", () => {
       const [slot, i] = b.dataset.makeDish.split(":");
       const it = state.mealDraft[slot].items[Number(i)];
-      if (it && !itemHasParts(it)) {
+      if (it && !itemHasParts(it) && !it.one_off) {
         const first = cloneDraftItem(it);
         first.parts = undefined;
         first.is_set = false;
@@ -3588,6 +3639,16 @@ function draftTarget(slot, idx, part) {
 function serializeItem(it, { inSet = false } = {}) {
   const name = (it.name || "").trim();
   const parts = (it.parts || []).map((p) => serializeItem(p, { inSet: true })).filter(Boolean);
+  if (it.one_off && numOrUndef(it.kcal) > 0) {
+    const row = { one_off: true, kcal: numOrUndef(it.kcal), grams: 0 };
+    if (name) row.name = name;
+    const n = numOrUndef(it.sodium_mg);
+    if (n != null && n > 0) row.sodium_mg = n;
+    const g = numOrUndef(it.grams);
+    if (g != null && g > 0) row.grams = g;
+    if (it.note) row.note = it.note;
+    return row;
+  }
   if (!name && !parts.length) return null;
   const linkedFood = serializeItemFoodID(it);
   const hasStock = !!it.stock_lot_id;

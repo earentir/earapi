@@ -73,6 +73,9 @@ func foodGaps(foods []Food) []FoodGap {
 }
 
 func (s *Store) itemNeedsNutrition(it MealItem, foods []Food) bool {
+	if it.OneOff {
+		return it.Kcal <= 0
+	}
 	name := strings.TrimSpace(it.Name)
 	if name == "" {
 		return false
@@ -89,6 +92,9 @@ func (s *Store) itemNeedsNutrition(it MealItem, foods []Food) bool {
 }
 
 func itemBrokenFoodRef(it MealItem, s *Store) bool {
+	if it.OneOff {
+		return false
+	}
 	if s == nil {
 		return false
 	}
@@ -102,6 +108,9 @@ func itemBrokenFoodRef(it MealItem, s *Store) bool {
 }
 
 func itemNeedsNutritionLeaf(it MealItem, foods []Food) bool {
+	if it.OneOff {
+		return it.Kcal <= 0
+	}
 	if it.Kcal > 0 || it.SodiumMg > 0 {
 		return false
 	}

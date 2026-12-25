@@ -76,6 +76,24 @@ func nutrientsForMealItem(it *MealItem, f *Food) (kcal, sod *float64) {
 	return nutrientsForFood(f)
 }
 
+// applyOneOffMealItem keeps posted plate kcal/sodium and drops catalog/stock links.
+func applyOneOffMealItem(it *MealItem) bool {
+	if it == nil || !it.OneOff {
+		return false
+	}
+	it.FoodID = ""
+	it.StockLotID = ""
+	it.Cut = ""
+	it.Prep = ""
+	it.KcalPer100g = nil
+	it.SodiumMgPer100g = nil
+	it.Parts = nil
+	if strings.TrimSpace(it.Name) == "" {
+		it.Name = "One-off"
+	}
+	return true
+}
+
 func scaleMealItemFromPer100(it *MealItem) bool {
 	if it == nil || it.Grams <= 0 {
 		return false

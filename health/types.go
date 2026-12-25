@@ -57,6 +57,9 @@ type MealItem struct {
 	Note            string     `json:"note,omitempty"`
 	// EdibleFraction overrides catalog yield for this line (0–1); omit to use food default.
 	EdibleFraction  *float64   `json:"edible_fraction,omitempty"`
+	// OneOff is a restaurant / manual plate: posted kcal is enough (name/grams/Na optional).
+	// Not catalog- or stock-linked.
+	OneOff          bool       `json:"one_off,omitempty"`
 	Parts           []MealItem `json:"parts,omitempty"`
 }
 

@@ -44,6 +44,10 @@ nutrition_grams = meal_grams × edible_fraction
 line_kcal ≈ kcal_per_100g × nutrition_grams / 100
 ```
 
+**One-off / restaurant lines:** set `one_off: true` and plate `kcal`. That is enough. `name`, `grams`, and `sodium_mg` are optional. The server keeps the posted kcal and does **not** match Foods/Stock or write the catalog. Empty name is stored as `"One-off"`.
+
+`kcal_per_100g` on a line is a different one-off: density for an unknown food, still scaled by grams.
+
 Values **> 1 and ≤ 100** for `edible_fraction` are treated as **percent**. Invalid → **1**. **Eggs** may be kcal-per-egg; server uses count/`×` heuristics.
 
 Do not invent a second catalog row whose only difference is “(edible)” in the name — set yield on the same food.
@@ -98,12 +102,22 @@ Raw example keeps `variants` (cut × prep). Packed `PUT` should **omit** `varian
   "edible_fraction": 0.57,
   "kcal_per_100g": null,
   "sodium_mg_per_100g": null,
+  "one_off": false,
   "note": "",
   "parts": []
 }
 ```
 
-`parts[]` = a **set** (dish/batch). `grams`/`count` on the parent are the amount eaten of the set; parts are ingredients. Line `kcal_per_100g` / `sodium_mg_per_100g` can create/update catalog on log.
+Restaurant / unknown plate (no catalog row):
+
+```json
+{
+  "kcal": 920,
+  "one_off": true
+}
+```
+
+`parts[]` = a **set** (dish/batch). `grams`/`count` on the parent are the amount eaten of the set; parts are ingredients. Line `kcal_per_100g` / `sodium_mg_per_100g` is per-100 g density for an unknown food (does not write the catalog). `one_off` + `kcal` is the plate total.
 
 ### `Day` / `MealSlot`
 
