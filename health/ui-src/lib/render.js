@@ -38,6 +38,7 @@ import {
   ejectPartFromSet,
   cloneDraftItem,
   draftItemIsBlank,
+  copyDraftItemToSlot,
   moveDraftItemToSlot,
 } from "./meal-items.js";
 import {
@@ -1181,18 +1182,25 @@ function moveItemControl(slot, i, it) {
       `<option value="set:${j}">${esc((set.name || "Set").trim() || "Set")}</option>`
     ).join("")
     : "";
-  const slotOpts = SLOTS.filter((s) => s !== slot)
+  const otherSlots = SLOTS.filter((s) => s !== slot);
+  const copyOpts = otherSlots
+    .map((s) => `<option value="copy:${esc(s)}">${esc(s)}</option>`)
+    .join("");
+  const slotOpts = otherSlots
     .map((s) => `<option value="slot:${esc(s)}">${esc(s)}</option>`)
     .join("");
-  if (!setOpts && !slotOpts) return "";
+  if (!setOpts && !copyOpts && !slotOpts) return "";
   const setGroup = setOpts
     ? `<optgroup label="Add to set">${setOpts}</optgroup>`
+    : "";
+  const copyGroup = copyOpts
+    ? `<optgroup label="Copy to meal">${copyOpts}</optgroup>`
     : "";
   const mealGroup = slotOpts
     ? `<optgroup label="Move to meal">${slotOpts}</optgroup>`
     : "";
-  return `<select class="select select-bordered select-xs shrink-0 w-[6.5rem] max-w-[100px] ${MEAL_INP_H} min-h-0 py-0 leading-tight" data-move-item="${esc(slot)}:${i}" title="Add to a set or move to another meal" aria-label="Add to a set or move to another meal">
-    <option value="">→</option>${setGroup}${mealGroup}
+  return `<select class="select select-bordered select-xs shrink-0 w-[6.5rem] max-w-[100px] ${MEAL_INP_H} min-h-0 py-0 leading-tight" data-move-item="${esc(slot)}:${i}" title="Copy or move to another meal, or add to a set" aria-label="Copy or move to another meal, or add to a set">
+    <option value="">→</option>${setGroup}${copyGroup}${mealGroup}
   </select>`;
 }
 
@@ -3339,6 +3347,8 @@ function bind() {
       const [slot, i] = sel.dataset.moveItem.split(":");
       if (v.startsWith("set:")) {
         absorbIntoSet(slot, Number(v.slice(4)), Number(i));
+      } else if (v.startsWith("copy:")) {
+        copyDraftItemToSlot(slot, Number(i), v.slice(5));
       } else if (v.startsWith("slot:")) {
         moveDraftItemToSlot(slot, Number(i), v.slice(5));
       }

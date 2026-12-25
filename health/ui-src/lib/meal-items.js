@@ -49,21 +49,41 @@ export function draftItemIsBlank(it) {
     && !(Number(it?.count) > 0);
 }
 
-/** Move a top-level item or set between lunch / dinner / snack. */
-export function moveDraftItemToSlot(fromSlot, idx, toSlot) {
-  if (!SLOTS.includes(fromSlot) || !SLOTS.includes(toSlot) || fromSlot === toSlot) return;
-  const fromItems = state.mealDraft[fromSlot]?.items;
-  if (!fromItems) return;
-  const it = fromItems[idx];
-  if (!it || draftItemIsBlank(it)) return;
-  const moved = cloneDraftItem(it);
-  fromItems.splice(idx, 1);
-  if (!fromItems.length) fromItems.push(emptyItem());
+function insertDraftItemIntoSlot(toSlot, it) {
   const dest = state.mealDraft[toSlot];
+  if (!dest) return;
   if (!dest.items) dest.items = [];
   let insertAt = dest.items.length;
   while (insertAt > 0 && draftItemIsBlank(dest.items[insertAt - 1])) insertAt--;
-  dest.items.splice(insertAt, 0, moved);
+  dest.items.splice(insertAt, 0, it);
+}
+
+function takeDraftItem(fromSlot, idx) {
+  if (!SLOTS.includes(fromSlot)) return null;
+  const fromItems = state.mealDraft[fromSlot]?.items;
+  if (!fromItems) return null;
+  const it = fromItems[idx];
+  if (!it || draftItemIsBlank(it)) return null;
+  return { fromItems, it };
+}
+
+/** Copy a top-level item or set onto another lunch / dinner / snack. */
+export function copyDraftItemToSlot(fromSlot, idx, toSlot) {
+  if (!SLOTS.includes(toSlot) || fromSlot === toSlot) return;
+  const taken = takeDraftItem(fromSlot, idx);
+  if (!taken) return;
+  insertDraftItemIntoSlot(toSlot, cloneDraftItem(taken.it));
+}
+
+/** Move a top-level item or set between lunch / dinner / snack. */
+export function moveDraftItemToSlot(fromSlot, idx, toSlot) {
+  if (!SLOTS.includes(toSlot) || fromSlot === toSlot) return;
+  const taken = takeDraftItem(fromSlot, idx);
+  if (!taken) return;
+  const moved = cloneDraftItem(taken.it);
+  taken.fromItems.splice(idx, 1);
+  if (!taken.fromItems.length) taken.fromItems.push(emptyItem());
+  insertDraftItemIntoSlot(toSlot, moved);
 }
 
 export function pruneBlankSetParts(it) {
